@@ -4,12 +4,16 @@ const PROJECT = 'earth-properties-c3c56';
 const BASE = 'https://theearthproperty.com';
 const FILE = 'sitemap.xml';
 
-// Jin cities ke static pages ban chuke hain (/city/<slug>/).
-// Baaki cities abhi purane city.html?name=... URL pe rahengi.
-const STATIC_PAGE_SLUGS = [
-  'india-haryana-panchkula',
-  'india-haryana-gurugram'
-];
+// Har city ke liye check hota hai ki city/<slug>/index.html bani hai ya nahi.
+//   null  = shell nahi bana -> purana city.html?name=... URL
+//   true  = shell bana aur index ho sakta hai -> /city/<slug>/ URL
+//   false = shell noindex hai (0 listings) -> sitemap mein nahi jayega
+function shellState(slug) {
+  const f = `city/${slug}/index.html`;
+  if (!fs.existsSync(f)) return null;
+  const html = fs.readFileSync(f, 'utf8');
+  return !/name="robots"[^>]*noindex/i.test(html);
+}
 
 async function getCitySlugs() {
   const slugs = [];
@@ -43,11 +47,13 @@ async function getCitySlugs() {
 
   const today = new Date().toISOString().slice(0, 10);
   const cityEntries = slugs.sort().map(s => {
-    const loc = STATIC_PAGE_SLUGS.includes(s)
+    const state = shellState(s);
+    if (state === false) return null; // noindex city sitemap mein nahi
+    const loc = state
       ? `${BASE}/city/${encodeURIComponent(s)}/`
       : `${BASE}/city.html?name=${encodeURIComponent(s)}`;
     return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>\n  </url>`;
-  });
+  }).filter(Boolean);
 
   const xml =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
