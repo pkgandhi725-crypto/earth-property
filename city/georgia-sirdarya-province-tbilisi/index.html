@@ -6,10 +6,13 @@
   <script>
 (function(){
   var m = location.search.match(/[?&]name=([^&]+)/);
-  var S = ['india-haryana-panchkula','india-haryana-gurugram'];
-  if (m && location.pathname === '/city.html' && S.indexOf(m[1]) > -1) location.replace('/city/' + m[1] + '/');
+  if (!m || location.pathname !== '/city.html') return;
+  var target = '/city/' + m[1] + '/';
+  fetch(target, { method: 'HEAD' }).then(function(r){
+    if (r.ok) location.replace(target);
+  }).catch(function(){});
 })();
-  </script>
+</script>
 
   <title id="pageTitle">Property in Tbilisi | The Earth Property</title>
   <meta id="metaDesc" name="description" content="Find verified properties in Tbilisi – flats, rooms, plots, commercial. No broker. Direct owner listings." />
@@ -497,7 +500,7 @@
         if (withDist.length === 0) return;
 
         document.getElementById('nearbyChips').innerHTML = withDist
-          .map(c => `<a href="${STATIC_CITY_SLUGS.includes(c.slug) ? '/city/' + escHtml(c.slug) + '/' : '/city.html?name=' + escHtml(c.slug)}" class="nearby-chip">${escHtml(c.name)}</a>`)
+          .map(c => `<a href="/city/${escHtml(c.slug)}/" class="nearby-chip">${escHtml(c.name)}</a>`)
           .join('');
         document.getElementById('nearbySection').style.display = 'block';
       } catch (err) {
