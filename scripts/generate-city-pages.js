@@ -5,8 +5,9 @@ const PROJECT = 'earth-properties-c3c56';
 const BASE = 'https://theearthproperty.com';
 const DOCS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 
-// Test phase: sirf ye 2. Baad me null kar do = saari active cities.
-const ONLY = ['india-haryana-panchkula', 'india-haryana-gurugram'];
+// null = saari active cities. Test ke liye slugs ki list de sakte ho, jaise:
+// const ONLY = ['india-haryana-panchkula', 'india-haryana-gurugram'];
+const ONLY = null;
 
 const val = f => {
   if (!f) return undefined;
@@ -78,7 +79,8 @@ async function getListings(city) {
   const r = await fetch(`${DOCS}:runQuery`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
   });
-  if (!r.ok) { console.warn('listings fail', city.slug, r.status); return []; }
+  // Fetch fail ho to error throw karo, taaki purani (achhi) file overwrite na ho
+  if (!r.ok) throw new Error('listings fetch ' + r.status);
   const rows = await r.json();
   const now = Date.now();
   return rows.filter(x => x.document)
@@ -131,6 +133,11 @@ function build(tpl, city, listings) {
   h = rep(h, '<p id="cityDescBody"></p>', `<p id="cityDescBody">${esc(body)}</p>`);
   h = rep(h, '<h2 class="section-title" id="listingsTitle">Properties</h2>', `<h2 class="section-title" id="listingsTitle">${esc(name)} Properties</h2>`);
 
+  // 0 listings wali city: noindex (thin page / soft 404 se bachne ke liye)
+  if (!listings.length) {
+    h = rep(h, '<meta property="og:type" content="website" />', '<meta property="og:type" content="website" />\n  <meta name="robots" content="noindex,follow" />');
+  }
+
   const re = /<div class="loading-state" id="loadingState">[\s\S]*?Finding properties\.\.\.<\/p>\s*<\/div>/;
   if (!re.test(h)) throw new Error('loadingState block nahi mila');
   h = h.replace(re, () => `<div id="loadingState">${cards}</div>`);
@@ -148,7 +155,7 @@ function build(tpl, city, listings) {
       const dir = path.join('city', c.slug);
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, 'index.html'), build(tpl, c, listings));
-      console.log('OK', c.slug, listings.length, 'listings');
+      console.log('OK', c.slug, listings.length, 'listings' + (listings.length ? '' : ' (noindex)'));
       ok++;
     } catch (e) {
       console.error('FAIL', c.slug, e.message);
