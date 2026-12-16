@@ -236,6 +236,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://theearthproperty.com/city/india-uk-haridwar/</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://theearthproperty.com/city/india-up-kanpur/</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>daily</changefreq>
@@ -243,6 +249,12 @@
   </url>
   <url>
     <loc>https://theearthproperty.com/city/india-up-varanasi/</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://theearthproperty.com/city/india-uttar-pradesh-muzaffarnagar/</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
