@@ -536,7 +536,9 @@ function toUSD(amount, currencyCode) {
 // city that doesn't have one yet, so city.html?name=slug works immediately.
 // =============================================
 function normalizeSlug(str) {
-    return String(str || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/ı/g,'i').replace(/ł/g,'l').replace(/ø/g,'o').replace(/đ/g,'d').replace(/ß/g,'ss').replace(/æ/g,'ae')
+        .trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 function toTitleCase(str) {
     return String(str || '').trim().toLowerCase().split(' ').filter(Boolean)
@@ -544,13 +546,18 @@ function toTitleCase(str) {
 }
 
     // State khali ho (manual address) to coords ya city+country se state nikaalo
+function pickState(a) {
+    a = a || {};
+    return a.state || a.state_district || a.province || a.region || a.county || '';
+}
+
 async function resolveState(cityName, countryName, lat, lng) {
     if (lat != null && lng != null) {
         try {
             const res = await fetch(`https://us1.locationiq.com/v1/reverse?key=${LOCATIONIQ_KEY}&lat=${lat}&lon=${lng}&format=json&accept-language=en`);
             const data = await res.json();
             if (data && data.address) {
-                const s = data.address.state || data.address.state_district || '';
+                const s = pickState(data.address);
                 if (s) return s;
             }
         } catch (e) {}
@@ -560,7 +567,7 @@ async function resolveState(cityName, countryName, lat, lng) {
         const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${q}&format=json&limit=1&addressdetails=1&accept-language=en`);
         const data = await res.json();
         if (data && data[0] && data[0].address) {
-            return data[0].address.state || data[0].address.state_district || '';
+            return pickState(data[0].address);
         }
     } catch (e) {}
     return '';
@@ -1041,10 +1048,15 @@ function showCityDropdown(){if(!document.getElementById('city').disabled)renderC
 function hideCityDropdown(){setTimeout(()=>{document.getElementById('cityDropdown').style.display='none';},200);}
 function renderCityDropdown(){
     const dd=document.getElementById('cityDropdown');
-    const q=document.getElementById('city').value.toLowerCase().trim();
+    const raw=document.getElementById('city').value.trim();
+    const q=raw.toLowerCase();
     shownCities=(q?cityList.filter(c=>c.name.toLowerCase().includes(q)):cityList).slice(0,50);
     let html=shownCities.map((c,i)=>`<div class="c-item" onmousedown="selectCity(${i})"><span class="flag">🏙️</span> ${escHtml(c.name)}${c.state?' <small style="color:#999;">· '+escHtml(c.state)+'</small>':''}</div>`).join('');
-    html+=`<div class="c-item" onmousedown="openNewCity()" style="color:#1565c0;font-weight:600;"><span class="flag">➕</span> My city is not listed</div>`;
+    const exact=shownCities.some(c=>c.name.toLowerCase()===q);
+    if(raw.length>=2&&!exact){
+        html+=`<div class="c-item" onmousedown="openNewCity()" style="color:#1565c0;font-weight:600;"><span class="flag">➕</span> Add "${escHtml(raw)}" as new city</div>`;
+    }
+    if(!html)html='<div style="padding:12px;text-align:center;color:#999;font-size:13px;">Type your city name</div>';
     dd.innerHTML=html;dd.style.display='block';
 }
 function selectCity(i){const c=shownCities[i];if(c)applyCity(c,false);}
@@ -1063,7 +1075,7 @@ async function openNewCity(){
     const country=document.getElementById('selectedCountry').value;
     const raw=document.getElementById('city').value.trim();
     document.getElementById('cityDropdown').style.display='none';
-    if(!raw){showToast('Type your city name first, then tap "My city is not listed"','info');return;}
+    if(raw.length<2){showToast('Type at least 2 letters of your city name','info');return;}
     const name=cleanCityName(raw);
     if(!name||isBadCityName(name)){showToast('Sector, block or area names cannot be a city. Type your main city or town name.','error');return;}
     const hit=cityList.find(c=>c.name.toLowerCase()===name.toLowerCase());
@@ -1085,7 +1097,8 @@ async function openNewCity(){
         return;
     }
     const a=g.address||{};
-    const state=a.state||a.state_district||'';
+    let state=pickState(a);
+    if(!state)state=await resolveState(name,country,lat,lng);
     const clean=toTitleCase(name);
     const slug=[normalizeSlug(country),normalizeSlug(state),normalizeSlug(clean)].filter(Boolean).join('-');
     applyCity({id:slug,name:clean,state,country,lat,lng},true);
