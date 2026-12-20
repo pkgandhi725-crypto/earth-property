@@ -1789,7 +1789,7 @@ function cdShowCountries() {
     const keys = Object.keys(cityTree || {}).sort((a, b) => cityTree[a].name.localeCompare(cityTree[b].name));
     if (!keys.length) { box.innerHTML = cdRow('No cities yet', '', 'color:#999;'); return; }
     box.innerHTML = keys.map(ck => {
-        const total = Object.values(cityTree[ck].states).reduce((s, st) => s + st.cities.length, 0);
+        const total = Object.values(cityTree[ck].states).reduce((s, st) => s + st.cities.length, 0) + cityTree[ck].direct.length;
         return cdRow('<span>🌍 ' + sanitize(cityTree[ck].name) + '</span>' + cdCount(total), 'data-country="' + sanitize(ck) + '"');
     }).join('');
 }
@@ -1799,11 +1799,13 @@ function cdShowStates(ck) {
     const country = cityTree && cityTree[ck];
     if (!country) { cdShowCountries(); return; }
     const keys = Object.keys(country.states).sort((a, b) => country.states[a].name.localeCompare(country.states[b].name));
-    if (keys.length === 1) { cdShowCities(ck, keys[0]); return; }
+    const direct = [...country.direct].sort((a, b) => a.name.localeCompare(b.name));
+    if (keys.length === 1 && !direct.length) { cdShowCities(ck, keys[0]); return; }
     box.innerHTML =
         cdRow('<span>‹ ' + sanitize(country.name) + '</span>', 'data-back="countries"', 'color:#2e7d32;background:#eef5ee;') +
         keys.map(sk => cdRow('<span>📍 ' + sanitize(country.states[sk].name) + '</span>' + cdCount(country.states[sk].cities.length),
-            'data-country="' + sanitize(ck) + '" data-state="' + sanitize(sk) + '"')).join('');
+            'data-country="' + sanitize(ck) + '" data-state="' + sanitize(sk) + '"')).join('') +
+        direct.map(c => cdRow('<span>🏙️ ' + sanitize(c.name) + '</span>', 'data-slug="' + sanitize(c.slug) + '"')).join('');
 }
 
 function cdShowCities(ck, sk) {
@@ -1811,7 +1813,7 @@ function cdShowCities(ck, sk) {
     const country = cityTree && cityTree[ck];
     const st = country && country.states[sk];
     if (!st) { cdShowCountries(); return; }
-    const single = Object.keys(country.states).length === 1;
+    const single = Object.keys(country.states).length === 1 && !country.direct.length;
     const backLabel = single ? country.name : st.name;
     const backAttrs = single ? 'data-back="countries"' : 'data-back="states" data-country="' + sanitize(ck) + '"';
     const list = [...st.cities].sort((a, b) => a.name.localeCompare(b.name));
@@ -1839,16 +1841,18 @@ function loadCityDrawerList() {
         .then(snap => {
             const tree = {};
             snap.docs.forEach(d => {
-                const c = d.data();
-                if (!c.name) return;
-                const slug = c.slug || d.id;
-                const cName = String(c.country || '').trim() || 'Other';
-                const sName = String(c.state || '').trim() || 'Other';
-                const ck = cName.toLowerCase(), sk = sName.toLowerCase();
-                if (!tree[ck]) tree[ck] = { name: cName, states: {} };
-                if (!tree[ck].states[sk]) tree[ck].states[sk] = { name: sName, cities: [] };
-                tree[ck].states[sk].cities.push({ name: c.name, slug: slug });
-            });
+    const c = d.data();
+    if (!c.name) return;
+    const slug = c.slug || d.id;
+    const cName = String(c.country || '').trim() || 'Other';
+    const sName = String(c.state || '').trim();
+    const ck = cName.toLowerCase();
+    if (!tree[ck]) tree[ck] = { name: cName, states: {}, direct: [] };
+    if (!sName) { tree[ck].direct.push({ name: c.name, slug: slug }); return; }
+    const sk = sName.toLowerCase();
+    if (!tree[ck].states[sk]) tree[ck].states[sk] = { name: sName, cities: [] };
+    tree[ck].states[sk].cities.push({ name: c.name, slug: slug });
+});
             cityTree = tree;
             cdShowCountries();
         })
