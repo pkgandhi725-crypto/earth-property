@@ -207,6 +207,8 @@ auth.onAuthStateChanged((user) => {
     } else {
         ['totalAds', 'activeAds', 'expiredAds'].forEach(id => document.getElementById(id).innerText = '—');
         renderProperties();
+        loadFeedbacks(); feedbacksLoaded = true;
+        loadSupportTickets(); supportLoaded = true;
     }
 });
 
@@ -483,9 +485,9 @@ function showTab(tab) {
 }
 
 function loadFeedbacks() {
-    db.collection('feedbacks').onSnapshot((snapshot) => {
+        db.collection('feedbacks').orderBy('createdAt', 'desc').limit(100).onSnapshot((snapshot) => {
         const container = document.getElementById('feedbacksList');
-        document.getElementById('feedbacksTabCount').innerText = snapshot.size;
+        document.getElementById('feedbacksTabCount').innerText = snapshot.docs.filter(d => d.data().status !== 'resolved').length;
 
         if (snapshot.empty) {
             container.innerHTML = `<div class="empty-state"><i class="fa fa-comment-slash"></i><h3>No Feedbacks Yet</h3><p>Users haven't submitted any feedback.</p></div>`;
@@ -530,9 +532,9 @@ function loadFeedbacks() {
 }
 
 function loadSupportTickets() {
-    db.collection('support_tickets').onSnapshot((snapshot) => {
+        db.collection('support_tickets').orderBy('createdAt', 'desc').limit(100).onSnapshot((snapshot) => {
         const container = document.getElementById('supportTicketsList');
-        document.getElementById('supportTabCount').innerText = snapshot.size;
+        document.getElementById('supportTabCount').innerText = snapshot.docs.filter(d => d.data().status !== 'closed').length;
 
         if (snapshot.empty) {
             container.innerHTML = `<div class="empty-state"><i class="fa fa-ticket"></i><h3>No Support Tickets</h3><p>No support tickets submitted.</p></div>`;
@@ -562,8 +564,8 @@ function loadSupportTickets() {
                         <div class="info-row"><i class="fa fa-message"></i><span>${escapeHtml(t.description || '')}</span></div>
                         <div class="info-row"><i class="fa fa-calendar"></i><span>${date}</span></div>
                         <div class="info-row"><i class="fa fa-signal"></i><span>Status: ${(t.status || 'open').toUpperCase()}</span></div>
-                        ${(t.replies || []).length > 0 ? `<div class="info-row"><i class="fa fa-comments"></i><span>${t.replies.length} ${t.replies.length === 1 ? 'Reply' : 'Replies'}</span></div>` : ''}
-                        <div class="btn-group">
+                        ${(t.replies || []).map(r => `<div class="info-row"><i class="fa fa-reply"></i><span><strong>You:</strong> ${escapeHtml(r.text)}</span></div>`).join('')}
+                        <div class="btn-group"><button class="view-btn" onclick="replyTicket('${id}')"><i class="fa fa-reply"></i> Reply</button>
                             ${t.status !== 'closed' ?
                                 `<button class="edit-btn" onclick="closeTicket('${id}')"><i class="fa fa-check"></i> Close Ticket</button>` :
                                 `<button class="view-btn" disabled style="opacity:0.5;cursor:not-allowed;"><i class="fa fa-check-circle"></i> Closed</button>`
@@ -867,6 +869,41 @@ async function deleteTicket(id) {
         await db.collection('support_tickets').doc(id).delete();
         alert('Ticket deleted!');
     } catch (e) { alert('Error: ' + e.message); }
+}
+
+    function replyTicket(id) {
+    const modal = document.createElement('div');
+    modal.className = 'admin-modal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
+    modal.innerHTML = `
+        <div style="background:white;max-width:500px;width:100%;border-radius:15px;padding:20px;">
+            <h3 style="margin:0 0 12px;">Reply to ticket</h3>
+            <textarea id="replyText" maxlength="1000" placeholder="Write your reply..." style="width:100%;min-height:120px;padding:12px;border:2px solid #e0e0e0;border-radius:10px;box-sizing:border-box;font-family:inherit;font-size:14px;"></textarea>
+            <div style="display:flex;gap:10px;margin-top:12px;">
+                <button id="replySendBtn" class="edit-btn" onclick="sendTicketReply('${id}')"><i class="fa fa-paper-plane"></i> Send</button>
+                <button class="view-btn" onclick="this.closest('.admin-modal').remove()">Cancel</button>
+            </div>
+        </div>`;
+    document.body.appendChild(modal);
+}
+
+async function sendTicketReply(id) {
+    const text = document.getElementById('replyText').value.trim();
+    if (text.length < 2) { alert('Write a reply first.'); return; }
+    const btn = document.getElementById('replySendBtn');
+    btn.disabled = true;
+    try {
+        await db.collection('support_tickets').doc(id).update({
+            replies: firebase.firestore.FieldValue.arrayUnion({ text: text, by: 'admin', at: firebase.firestore.Timestamp.now() }),
+            status: 'in-progress',
+            lastReply: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        document.querySelector('.admin-modal').remove();
+        alert('Reply sent!');
+    } catch (e) {
+        alert('Error: ' + e.message);
+        btn.disabled = false;
+    }
 }
 </script>
 </body>
