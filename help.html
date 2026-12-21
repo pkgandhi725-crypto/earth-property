@@ -464,10 +464,10 @@ let currentUser = null;
 function switchTab(tab) {
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-    event.target.closest('.tab').classList.add('active');
-    if (tab === 'faq') document.getElementById('faqTab').classList.add('active');
-    if (tab === 'support') document.getElementById('supportTab').classList.add('active');
-    if (tab === 'tickets') document.getElementById('ticketsTab').classList.add('active');
+    const idx = { faq: 0, support: 1, tickets: 2 }[tab];
+    const tabs = document.querySelectorAll('.tab');
+    if (tabs[idx]) tabs[idx].classList.add('active');
+    document.getElementById(tab + 'Tab').classList.add('active');
 }
 
 function toggleFAQ(element) {
@@ -481,6 +481,14 @@ auth.onAuthStateChanged(user => {
     if (!user) { location.href = 'login.html'; return; }
     currentUser = user;
     loadUserTickets(user.uid);
+    const qs = new URLSearchParams(location.search);
+    if (qs.get('tab') === 'support') {
+        switchTab('support');
+        if (qs.get('from') === 'add-property') {
+            document.getElementById('ticketCategory').value = 'Property';
+            document.getElementById('subject').placeholder = 'e.g. My property is not posting';
+        }
+    }
 });
 
 async function submitTicket() {
@@ -537,6 +545,7 @@ function loadUserTickets(uid) {
             const statusClass = d.status === 'closed' ? 'status-closed' : d.status === 'in-progress' ? 'status-in-progress' : 'status-open';
             const statusText = d.status === 'closed' ? 'Closed' : d.status === 'in-progress' ? 'In Progress' : 'Open';
             const priorityIcon = d.priority === 'high' ? '🔴' : d.priority === 'medium' ? '🟡' : '🟢';
+            const repliesHtml = (d.replies || []).map(r => `<div style="background:#e8f5e9;border-radius:8px;padding:10px;margin-bottom:10px;font-size:13px;color:#333;line-height:1.5;"><div style="font-weight:700;color:#2e7d32;font-size:12px;margin-bottom:3px;">Support Team</div>${escapeHtml(r.text)}</div>`).join('');
             html += `
                 <div class="ticket-card">
                     <div class="ticket-header">
@@ -547,6 +556,7 @@ function loadUserTickets(uid) {
                         <div class="ticket-status ${statusClass}">${statusText}</div>
                     </div>
                     <div class="ticket-description">${escapeHtml(d.description)}</div>
+                    ${repliesHtml}
                     <div class="ticket-footer">
                         <div><i class="fa fa-calendar"></i> ${date}</div>
                         <div>${d.replies && d.replies.length > 0 ? `<i class="fa fa-comments"></i> ${d.replies.length} ${d.replies.length === 1 ? 'Reply' : 'Replies'}` : '<i class="fa fa-clock"></i> Awaiting response'}</div>
