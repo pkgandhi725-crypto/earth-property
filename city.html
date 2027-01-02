@@ -249,6 +249,7 @@
     let activeSort = 'latest';
     let userLocation = null;
     let activePriceRange = null; // {min, max} or null
+    let showingStatic = !!document.querySelector('#loadingState .prop-card');
 
     // city.html purpose values match the actual `purpose` field directly
     // (unlike index.html's lowercase filter keys), so map straight through.
@@ -427,11 +428,19 @@
           if (d.expiryDate && d.expiryDate.toDate() < now) return false;
           return true;
         });
+        if (showingStatic && items.length === 0) throw new Error('empty response');
+           showingStatic = false;
         if (snap.docs.length) st.last = snap.docs[snap.docs.length - 1];
         st.done = snap.docs.length < PAGE_SIZE;
         st.items = st.items.concat(items);
       } catch (err) {
         console.error('Firestore error:', err);
+        if (showingStatic && token === loadToken) {
+       st.done = true;
+       st.loading = false;
+       updateLoadMoreUI();
+       return;
+        }
         if (token === loadToken) {
           st.done = true;
           st.loading = false;
@@ -457,9 +466,11 @@
       listState = { items: [], last: null, done: false, loading: false };
       document.getElementById('emptyState').style.display = 'none';
       document.getElementById('loadMoreWrap').style.display = 'none';
-      document.getElementById('listingCount').textContent = 'Loading...';
-      document.getElementById('listingsContainer').innerHTML =
-        '<div class="loading-state"><div class="spinner"></div><p style="font-size:0.8rem;color:var(--gray);">Finding properties...</p></div>';
+      document.getElementById('listingCount').textContent = showingStatic ? '' : 'Loading...';
+if (!showingStatic) {
+  document.getElementById('listingsContainer').innerHTML =
+    '<div class="loading-state"><div class="spinner"></div><p style="font-size:0.8rem;color:var(--gray);">Finding properties...</p></div>';
+}
       await loadPage(false, 0);
     }
 
@@ -575,6 +586,7 @@
       btn.classList.add('active');
       activeFilter = btn.dataset.filter;
       activePriceRange = null; // old range belongs to the old tab
+      showingStatic = false;
 
       startListings();
       if (activeFilter === 'all') return;
@@ -620,6 +632,7 @@
         loadNearbyCities();
       } catch (err) {
         console.error('City load error:', err);
+        if (showingStatic) return;
         showNotFound();
       }
     }
